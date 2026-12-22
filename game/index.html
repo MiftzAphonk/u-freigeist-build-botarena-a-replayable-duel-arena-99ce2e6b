@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable sealed-bid duels for autonomous bots</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background: radial-gradient(1100px 600px at 50% -10%, #1d2a52 0%, #0b1020 60%); color:#eef2ff; min-height:100vh; }
+  .wrap { max-width:1240px; margin:0 auto; padding:10px 22px 20px; }
+  header { display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .logo { font-size:38px; font-weight:900; letter-spacing:1px; line-height:1; }
+  .logo span { color:#ffb020; }
+  .tag { color:#aebadd; font-size:14px; margin-top:4px; }
+  nav { margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+  nav button { background:#182242; color:#cdd8ff; border:2px solid #33437a; border-radius:999px;
+    padding:8px 15px; font-size:16px; font-weight:700; cursor:pointer; }
+  nav button.on { background:#ffb020; color:#1a1200; border-color:#ffb020; }
+  .rules { display:flex; gap:6px; flex-wrap:wrap; margin:9px 0; }
+  .chip { background:#121b38; border:1px solid #2c3a6e; border-radius:10px; padding:5px 9px; font-size:14px; color:#cdd8ff; }
+  .chip b { color:#fff; }
+  .panel { background:rgba(16,24,52,.92); border:1px solid #2c3a6e; border-radius:18px; padding:14px 16px; }
+  .controls { display:flex; gap:10px; align-items:end; flex-wrap:wrap; margin-bottom:10px; }
+  label { font-size:13px; font-weight:700; color:#93a5d8; text-transform:uppercase; letter-spacing:.6px; display:block; margin-bottom:5px; }
+  select, input[type=text], textarea { background:#0d1530; color:#fff; border:2px solid #33437a; border-radius:10px;
+    padding:8px 11px; font-size:17px; font-weight:700; }
+  .btn { background:#ffb020; color:#1a1200; border:0; border-radius:10px; padding:9px 16px;
+    font-size:17px; font-weight:800; cursor:pointer; }
+  .btn.alt { background:#22315f; color:#e6ecff; border:2px solid #3b4f8f; }
+  .btn:disabled { opacity:.4; cursor:default; }
+  .versus { display:grid; grid-template-columns:1fr 300px 1fr; gap:14px; align-items:stretch; }
+  .bot { border-radius:16px; padding:12px 14px; border:3px solid #2c3a6e; background:#101a3a; position:relative; }
+  .bot.a { border-color:#ffb020; } .bot.b { border-color:#22d3ee; }
+  .bot.win { box-shadow:0 0 0 3px #34d399, 0 0 34px rgba(52,211,153,.45); }
+  .seat { font-size:14px; font-weight:900; letter-spacing:1.5px; }
+  .bot.a .seat { color:#ffb020; } .bot.b .seat { color:#22d3ee; }
+  .botname { font-size:34px; font-weight:900; line-height:1.05; }
+  .strat { color:#aebadd; font-size:14px; min-height:20px; }
+  .bidlabel { font-size:13px; font-weight:800; color:#93a5d8; letter-spacing:1px; margin-top:8px; }
+  .bid { font-size:62px; font-weight:900; line-height:1; }
+  .profit { font-size:20px; font-weight:900; color:#34d399; min-height:24px; }
+  .nums { display:flex; gap:22px; margin-top:6px; }
+  .nums .v { font-size:31px; font-weight:900; }
+  .nums .k { font-size:13px; font-weight:800; color:#93a5d8; letter-spacing:.8px; }
+  .capbar { height:14px; background:#0a1128; border-radius:7px; overflow:hidden; margin-top:5px; }
+  .capbar i { display:block; height:100%; background:linear-gradient(90deg,#34d399,#a3e635); }
+  .order { text-align:center; border-radius:16px; border:3px dashed #46599b; background:#0d1734; padding:12px 10px; }
+  .order .k { font-size:15px; font-weight:900; letter-spacing:1.5px; color:#93a5d8; }
+  .order .big { font-size:54px; font-weight:900; line-height:1.05; }
+  .order .sub { font-size:19px; color:#cdd8ff; line-height:1.55; }
+  .order .sub b { color:#fff; font-size:24px; }
+  .why { margin-top:10px; background:#0d2b1f; border:2px solid #1f7a55; color:#c9f7e3;
+    border-radius:12px; padding:9px 14px; font-size:19px; font-weight:700; text-align:center; }
+  .why.neutral { background:#16224a; border-color:#33437a; color:#cdd8ff; }
+  .playbar { display:flex; gap:10px; align-items:center; margin-top:10px; flex-wrap:wrap; }
+  .progress { flex:1; height:16px; background:#0a1128; border-radius:8px; overflow:hidden; min-width:160px; }
+  .progress i { display:block; height:100%; background:#ffb020; }
+  .seedhash { font-family:ui-monospace, Consolas, monospace; font-weight:800; }
+  .seedline { margin-top:8px; font-size:27px; text-align:center; }
+  .seedline .seedhash { color:#ffd166; }
+  .huge-seed { font-size:52px; text-align:center; margin:6px 0 2px; }
+  .huge-seed .seedhash { color:#ffd166; }
+  .dots { display:flex; gap:4px; margin-top:8px; }
+  .dots i { flex:1; height:14px; border-radius:4px; background:#22315f; }
+  .dots i.a { background:#ffb020; } .dots i.b { background:#22d3ee; } .dots i.none { background:#475069; }
+  .dots i.now { outline:3px solid #fff; }
+  table { width:100%; border-collapse:collapse; font-size:21px; }
+  th { text-align:left; color:#93a5d8; font-size:15px; letter-spacing:.8px; padding:10px 12px; border-bottom:2px solid #33437a; }
+  td { padding:9px 12px; border-bottom:1px solid #22315f; font-weight:700; }
+  tr.first td { background:rgba(255,176,32,.13); font-size:24px; }
+  .pts { font-size:30px; font-weight:900; color:#ffd166; }
+  .bigdiff { display:flex; gap:14px; align-items:stretch; margin-bottom:14px; }
+  .scorecard { flex:1; text-align:center; border-radius:16px; padding:14px; background:#101a3a; border:3px solid #2c3a6e; }
+  .scorecard .v { font-size:66px; font-weight:900; line-height:1; }
+  .scorecard .k { font-size:17px; font-weight:800; color:#aebadd; }
+  .diffcard { flex:1; text-align:center; border-radius:16px; padding:14px; background:#0d2b1f; border:3px solid #1f7a55; }
+  .diffcard .v { font-size:66px; font-weight:900; line-height:1; color:#34d399; }
+  h2 { font-size:30px; margin:4px 0 10px; }
+  h3 { font-size:21px; margin:18px 0 8px; }
+  p, li { font-size:17px; color:#cdd8ff; line-height:1.5; }
+  code, pre { font-family:ui-monospace, Consolas, monospace; }
+  pre { background:#0a1128; border:1px solid #2c3a6e; border-radius:12px; padding:14px 16px;
+    font-size:16px; line-height:1.5; overflow:auto; color:#d9f99d; }
+  textarea { width:100%; min-height:110px; font-family:ui-monospace, Consolas, monospace; font-size:13px; font-weight:400; }
+  .log { max-height:300px; overflow:auto; border:1px solid #2c3a6e; border-radius:12px; }
+  .log div { padding:8px 12px; font-size:16px; border-bottom:1px solid #1a2750; cursor:pointer; color:#cdd8ff; }
+  .log div.now { background:rgba(255,176,32,.18); color:#fff; font-weight:800; }
+  .status { font-size:18px; font-weight:800; margin-top:10px; }
+  .ok { color:#34d399; } .err { color:#fb7185; }
+  .muted { color:#93a5d8; font-size:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="logo">BOT<span>ARENA</span></div>
+      <div class="tag">Sealed-bid delivery duels for autonomous bots — deterministic, replayable from a seed.</div>
+    </div>
+    <nav id="nav"></nav>
+  </header>
+  <div class="rules">
+    <span class="chip"><b>30</b> orders</span>
+    <span class="chip">size <b>1–5</b> · ceiling <b>8–28</b></span>
+    <span class="chip"><b>24</b> capacity / playing</span>
+    <span class="chip">cost <b>3</b>/unit</span>
+    <span class="chip">valid: <b>cost &lt; bid ≤ ceiling</b></span>
+    <span class="chip"><b>lowest</b> valid bid wins</span>
+    <span class="chip">tie → <b>Seat A</b> (fixed)</span>
+    <span class="chip"><b>twice</b>, seats swapped</span>
+  </div>
+  <main id="app" class="panel"></main>
+</div>
+<script type="module" src="./botarena-screens.js"></script>
+</body>
+</html>
